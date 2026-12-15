@@ -411,6 +411,7 @@
 /* Begin PBXFileReference section */
 		0FC2383B2991FB82004C09EC /* mmx.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mmx.c; sourceTree = "<group>"; };
 		2EC954285C423A7C55EE3E5B /* LinuxSystem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LinuxSystem.h; sourceTree = "<group>"; };
+		3876703EF4D8FBCA2E275E25 /* ProjectDebugLinuxExt4.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ProjectDebugLinuxExt4.xcconfig; sourceTree = "<group>"; };
 		408A2639236440F8008A4E81 /* iOSFS.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iOSFS.m; sourceTree = "<group>"; };
 		408A263B23644102008A4E81 /* iOSFS.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iOSFS.h; sourceTree = "<group>"; };
 		49087C13295DF0490058075B /* hook.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = hook.h; sourceTree = "<group>"; };
@@ -575,6 +576,7 @@
 		650B337222EA235C00B4C03E /* PasteboardDevice.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PasteboardDevice.h; sourceTree = "<group>"; };
 		650B337322EA235C00B4C03E /* PasteboardDevice.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PasteboardDevice.m; sourceTree = "<group>"; };
 		70510AA3FF394A882C389D79 /* ProjectDebugLinuxFakefs.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ProjectDebugLinuxFakefs.xcconfig; sourceTree = "<group>"; };
+		861DAE757EA9DA8BC735A4B1 /* ProjectReleaseLinuxExt4.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ProjectReleaseLinuxExt4.xcconfig; sourceTree = "<group>"; };
 		8632A7BD219A59FB00F02325 /* UserPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UserPreferences.h; sourceTree = "<group>"; };
 		8632A7BE219A59FB00F02325 /* UserPreferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UserPreferences.m; sourceTree = "<group>"; };
 		925D6AB7855DA48246B94373 /* ProjectReleaseLinuxFakefs.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ProjectReleaseLinuxFakefs.xcconfig; sourceTree = "<group>"; };
@@ -839,8 +841,10 @@
 				BB21A18C268951CA00BD19B4 /* NotLinux.xcconfig */,
 				BB0B85AD2586F3EB00208600 /* Project.xcconfig */,
 				BB0B85A42586F1CB00208600 /* ProjectDebug.xcconfig */,
+				3876703EF4D8FBCA2E275E25 /* ProjectDebugLinuxExt4.xcconfig */,
 				70510AA3FF394A882C389D79 /* ProjectDebugLinuxFakefs.xcconfig */,
 				BB0B85A52586F1E100208600 /* ProjectRelease.xcconfig */,
+				861DAE757EA9DA8BC735A4B1 /* ProjectReleaseLinuxExt4.xcconfig */,
 				925D6AB7855DA48246B94373 /* ProjectReleaseLinuxFakefs.xcconfig */,
 				BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */,
 				BB0B859B2586F13200208600 /* XcodeDebug.xcconfig */,
@@ -2223,6 +2227,95 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		05CED7849B59D61AD38F1C07 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86CD2586FD8800208600 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		0A549B43832AB3F952B610B4 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBEF192C26806546001225BD /* AppLib.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		107B82929009A4BA4D9EAFB7 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		14B386A8D8C274C0A3FF166B /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 493B378F290F5320000C41ED /* CLI.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		14FE9499D17FE8A8AE8A5EC6 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 861DAE757EA9DA8BC735A4B1 /* ProjectReleaseLinuxExt4.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 813;
+			};
+			name = ReleaseLinuxExt4;
+		};
+		1FFD4B3FC01D16EB1CFB0DE9 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				INFOPLIST_FILE = app/UITests/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PRODUCT_BUNDLE_IDENTIFIER).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = iSH;
+			};
+			name = DebugLinuxExt4;
+		};
+		21B4C1C33A0A612B20108E04 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		2C6E3950C81928F44FAEFCDC /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 493B378F290F5320000C41ED /* CLI.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		37CD8AB19B6B9D01C112CE9E /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		3F8DB992C1B58F0C55D97277 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		46D68DC1B9144F01E9414D54 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
 		497F6CE8254E5E4C00C82F46 /* Debug-ApplePleaseFixFB19282108 */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
@@ -2250,6 +2343,116 @@
 			buildSettings = {
 			};
 			name = Release;
+		};
+		4E4ED237EBB31CB09FD6E6D6 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86CD2586FD8800208600 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		5A8BA651A74C8DF4C39E6AED /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = app/FileProvider/iSHFileProvider.entitlements;
+				INFOPLIST_FILE = app/FileProvider/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PRODUCT_BUNDLE_IDENTIFIER).FileProvider";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = DebugLinuxExt4;
+		};
+		5C12DEF0807504E9037BCDD9 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		5DE7205F3D08C0A4963E159F /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		6024C5AE768CCD1F3F7092FB /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		6A4DBBF50716F853A8E6BC3D /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86CD2586FD8800208600 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		6C79F25807BE7405FBA4E1C7 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		73D0B2B8FCE9B798DEF23178 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = app/FileProvider/iSHFileProvider.entitlements;
+				INFOPLIST_FILE = app/FileProvider/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PRODUCT_BUNDLE_IDENTIFIER).FileProvider";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = ReleaseLinuxExt4;
+		};
+		8F6204F848FD60D2BE9711D3 /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86CD2586FD8800208600 /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		985A422C0BA653FAD39EDC49 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				INFOPLIST_FILE = app/UITests/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PRODUCT_BUNDLE_IDENTIFIER).UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = iSH;
+			};
+			name = ReleaseLinuxExt4;
+		};
+		A4A733D4DD4CC649254699E6 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BB0B86D52587009D00208600 /* iOS.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		AF8CA498009B84B5556D56E8 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBEF192C26806546001225BD /* AppLib.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		B033DC62FF29BD5922D740D9 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
 		};
 		BB13F7CC200ACC31003D1C4D /* Debug-ApplePleaseFixFB19282108 */ = {
 			isa = XCBuildConfiguration;
@@ -2701,6 +2904,46 @@
 			};
 			name = Release;
 		};
+		CCF35269CCEAD7CF0B153312 /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
+		D0D56160483EBD75C0A2012D /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		E5BCDAAA1BBFC4ACAA58910B /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		EE93E7CFD870BF3C0FC16B0A /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3876703EF4D8FBCA2E275E25 /* ProjectDebugLinuxExt4.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 813;
+			};
+			name = DebugLinuxExt4;
+		};
+		F12426E616B11B28F489E16E /* DebugLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = DebugLinuxExt4;
+		};
+		F6B4FFCDB2BDE974A207FA2C /* ReleaseLinuxExt4 */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */;
+			buildSettings = {
+			};
+			name = ReleaseLinuxExt4;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2709,8 +2952,10 @@
 			buildConfigurations = (
 				497F6CE8254E5E4C00C82F46 /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62102688EAB5003C0220 /* DebugLinuxFakefs */,
+				21B4C1C33A0A612B20108E04 /* DebugLinuxExt4 */,
 				497F6CE9254E5E4C00C82F46 /* Release */,
 				BBEF19B626806D1F001225BD /* ReleaseLinuxFakefs */,
+				A4A733D4DD4CC649254699E6 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2720,8 +2965,10 @@
 			buildConfigurations = (
 				497F6D4C254E605F00C82F46 /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62112688EAB5003C0220 /* DebugLinuxFakefs */,
+				2C6E3950C81928F44FAEFCDC /* DebugLinuxExt4 */,
 				497F6D4D254E605F00C82F46 /* Release */,
 				BBEF19B726806D1F001225BD /* ReleaseLinuxFakefs */,
+				14B386A8D8C274C0A3FF166B /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2731,8 +2978,10 @@
 			buildConfigurations = (
 				BB13F7CC200ACC31003D1C4D /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620B2688EAB5003C0220 /* DebugLinuxFakefs */,
+				D0D56160483EBD75C0A2012D /* DebugLinuxExt4 */,
 				BB13F7CD200ACC31003D1C4D /* Release */,
 				BBEF19B126806D1F001225BD /* ReleaseLinuxFakefs */,
+				CCF35269CCEAD7CF0B153312 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2742,8 +2991,10 @@
 			buildConfigurations = (
 				BB13F7D2200ACCA2003D1C4D /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620C2688EAB5003C0220 /* DebugLinuxFakefs */,
+				E5BCDAAA1BBFC4ACAA58910B /* DebugLinuxExt4 */,
 				BB13F7D3200ACCA2003D1C4D /* Release */,
 				BBEF19B226806D1F001225BD /* ReleaseLinuxFakefs */,
+				B033DC62FF29BD5922D740D9 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2753,8 +3004,10 @@
 			buildConfigurations = (
 				BB13F7E3200AD81E003D1C4D /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620D2688EAB5003C0220 /* DebugLinuxFakefs */,
+				6024C5AE768CCD1F3F7092FB /* DebugLinuxExt4 */,
 				BB13F7E4200AD81E003D1C4D /* Release */,
 				BBEF19B326806D1F001225BD /* ReleaseLinuxFakefs */,
+				5C12DEF0807504E9037BCDD9 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2764,8 +3017,10 @@
 			buildConfigurations = (
 				BB21A16B2689041500BD19B4 /* Debug-ApplePleaseFixFB19282108 */,
 				BB21A16C2689041500BD19B4 /* DebugLinuxFakefs */,
+				3F8DB992C1B58F0C55D97277 /* DebugLinuxExt4 */,
 				BB21A16D2689041500BD19B4 /* Release */,
 				BB21A16E2689041500BD19B4 /* ReleaseLinuxFakefs */,
+				6C79F25807BE7405FBA4E1C7 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2775,8 +3030,10 @@
 			buildConfigurations = (
 				BB415923255EF9E300E0950C /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620A2688EAB5003C0220 /* DebugLinuxFakefs */,
+				1FFD4B3FC01D16EB1CFB0DE9 /* DebugLinuxExt4 */,
 				BB415924255EF9E300E0950C /* Release */,
 				BBEF19B026806D1F001225BD /* ReleaseLinuxFakefs */,
+				985A422C0BA653FAD39EDC49 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2786,8 +3043,10 @@
 			buildConfigurations = (
 				BB4A922524ED9402002F5A96 /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620F2688EAB5003C0220 /* DebugLinuxFakefs */,
+				107B82929009A4BA4D9EAFB7 /* DebugLinuxExt4 */,
 				BB4A922624ED9402002F5A96 /* Release */,
 				BBEF19B526806D1F001225BD /* ReleaseLinuxFakefs */,
+				5DE7205F3D08C0A4963E159F /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2797,8 +3056,10 @@
 			buildConfigurations = (
 				BB792B4A1F96D8E000FFB7A4 /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62052688EAB5003C0220 /* DebugLinuxFakefs */,
+				EE93E7CFD870BF3C0FC16B0A /* DebugLinuxExt4 */,
 				BB792B4B1F96D8E000FFB7A4 /* Release */,
 				BBEF19AB26806D1F001225BD /* ReleaseLinuxFakefs */,
+				14FE9499D17FE8A8AE8A5EC6 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2808,8 +3069,10 @@
 			buildConfigurations = (
 				BB792B641F96D90D00FFB7A4 /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62062688EAB5003C0220 /* DebugLinuxFakefs */,
+				8F6204F848FD60D2BE9711D3 /* DebugLinuxExt4 */,
 				BB792B651F96D90D00FFB7A4 /* Release */,
 				BBEF19AC26806D1F001225BD /* ReleaseLinuxFakefs */,
+				4E4ED237EBB31CB09FD6E6D6 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2819,8 +3082,10 @@
 			buildConfigurations = (
 				BB88F4A02154760800A341FD /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62092688EAB5003C0220 /* DebugLinuxFakefs */,
+				5A8BA651A74C8DF4C39E6AED /* DebugLinuxExt4 */,
 				BB88F4A12154760800A341FD /* Release */,
 				BBEF19AF26806D1F001225BD /* ReleaseLinuxFakefs */,
+				73D0B2B8FCE9B798DEF23178 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2830,8 +3095,10 @@
 			buildConfigurations = (
 				BBECF3B4269136E100DEC937 /* Debug-ApplePleaseFixFB19282108 */,
 				BBECF3B5269136E100DEC937 /* DebugLinuxFakefs */,
+				37CD8AB19B6B9D01C112CE9E /* DebugLinuxExt4 */,
 				BBECF3B6269136E100DEC937 /* Release */,
 				BBECF3B7269136E100DEC937 /* ReleaseLinuxFakefs */,
+				46D68DC1B9144F01E9414D54 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2841,8 +3108,10 @@
 			buildConfigurations = (
 				BBEF192426806364001225BD /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62082688EAB5003C0220 /* DebugLinuxFakefs */,
+				0A549B43832AB3F952B610B4 /* DebugLinuxExt4 */,
 				BBEF192526806364001225BD /* Release */,
 				BBEF19AE26806D1F001225BD /* ReleaseLinuxFakefs */,
+				AF8CA498009B84B5556D56E8 /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2852,8 +3121,10 @@
 			buildConfigurations = (
 				BBEF199A268066D1001225BD /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F62072688EAB5003C0220 /* DebugLinuxFakefs */,
+				05CED7849B59D61AD38F1C07 /* DebugLinuxExt4 */,
 				BBEF199B268066D1001225BD /* Release */,
 				BBEF19AD26806D1F001225BD /* ReleaseLinuxFakefs */,
+				6A4DBBF50716F853A8E6BC3D /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -2863,8 +3134,10 @@
 			buildConfigurations = (
 				BBFB2C592590257E00545EAB /* Debug-ApplePleaseFixFB19282108 */,
 				BB7F620E2688EAB5003C0220 /* DebugLinuxFakefs */,
+				F12426E616B11B28F489E16E /* DebugLinuxExt4 */,
 				BBFB2C5A2590257E00545EAB /* Release */,
 				BBEF19B426806D1F001225BD /* ReleaseLinuxFakefs */,
+				F6B4FFCDB2BDE974A207FA2C /* ReleaseLinuxExt4 */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

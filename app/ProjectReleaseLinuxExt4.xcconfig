@@ -1,0 +1,4 @@
+#include "XcodeRelease.xcconfig"
+#include "Project.xcconfig"
+#include "Linux.xcconfig"
+ISH_ROOT = ext4

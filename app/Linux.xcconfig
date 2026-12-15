@@ -11,6 +11,7 @@ LINUX_APP_LDFLAGS = -framework CoreFoundation -framework Network $(LINUX_LDFLAGS
 LINUX_FILE_PROVIDER_fakefs = 1
 LINUX_NINJA_TARGETS_fakefs = libfakefs.a
 LINUX_LDFLAGS_fakefs = -lsqlite3
+LINUX_FILE_PROVIDER_ext4 = 0
 
 EXCLUDED_SOURCE_FILE_NAMES = fakefs.c libish_emu.a $(LINUX_EXCLUDED_FILE_PROVIDER_$(LINUX_FILE_PROVIDER_$(ISH_ROOT)))
 LINUX_EXCLUDED_FILE_PROVIDER_0 = iSHFileProvider.appex libfakefs.a

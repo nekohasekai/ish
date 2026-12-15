@@ -3,7 +3,7 @@ option('nolog', type: 'string', value: '')
 option('log_handler', type: 'string', value: 'dprintf')
 
 option('kernel', type: 'combo', choices: ['ish', 'linux'], value: 'ish')
-option('root', type: 'combo', choices: ['fakefs'], value: 'fakefs')
+option('root', type: 'combo', choices: ['fakefs', 'ext4'], value: 'fakefs')
 
 option('vdso_c_args', type: 'string', value: '')
 

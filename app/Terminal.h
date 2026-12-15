@@ -10,12 +10,18 @@
 
 struct tty;
 
+@interface WeakScriptMessageHandler : NSObject <WKScriptMessageHandler>
+- (instancetype)initWithHandler:(id <WKScriptMessageHandler>)handler;
+@end
+
 @interface Terminal : NSObject
 
-+ (Terminal *)terminalWithType:(int)type number:(int)number;
 #if !ISH_LINUX
++ (Terminal *)terminalWithType:(int)type number:(int)number;
 // Returns a strong struct tty and a Terminal that has a weak reference to the same tty
 + (Terminal *)createPseudoTerminal:(struct tty **)tty;
+#else
+- (void)startSession:(NSArray<NSString *> *)command completion:(void (^)(int error))completion;
 #endif
 
 + (Terminal *)terminalWithUUID:(NSUUID *)uuid;
@@ -38,4 +44,8 @@ struct tty;
 
 @end
 
+#if ISH_LINUX
+extern NSString *const SessionExitedNotification;
+#else
 extern struct tty_driver ios_console_driver;
+#endif

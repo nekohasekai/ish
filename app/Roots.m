@@ -9,7 +9,12 @@
 #import "Roots.h"
 #import "AppGroup.h"
 #import "NSObject+SaneKVO.h"
+#if ISH_LINUX
+#import "LinuxSystem.h"
+#include "linux/root.h"
+#else
 #include "tools/fakefs.h"
+#endif
 
 static NSURL *RootsDir(void) {
     static NSURL *rootsDir;
@@ -41,7 +46,7 @@ static NSString *kDefaultRoot = @"Default Root";
         NSError *error = nil;
         NSArray<NSString *> *rootNames = [NSFileManager.defaultManager contentsOfDirectoryAtPath:RootsDir().path error:&error];
         NSAssert(error == nil, @"couldn't list roots: %@", error);
-        self.roots = [rootNames mutableCopy];
+        self.roots = [NSMutableOrderedSet orderedSetWithArray:rootNames];
         if (!self.roots.count) {
             // import default root
             NSError *error;
@@ -78,6 +83,7 @@ static NSString *kDefaultRoot = @"Default Root";
 }
 
 - (void)syncFileProviderDomains {
+#if !ISH_LINUX || ROOT_FILE_PROVIDER
     if (self.updatingDomains) {
         self.domainsNeedUpdate = YES;
         return;
@@ -113,13 +119,24 @@ static NSString *kDefaultRoot = @"Default Root";
             [self syncFileProviderDomains];
         self.updatingDomains = NO;
     }];
+#endif
 }
 
 - (BOOL)accessInstanceVariablesDirectly {
     return YES;
 }
 
-void root_progress_callback(void *cookie, double progress, const char *message, bool *should_cancel) {
+#if ISH_LINUX
+static NSError *rootError(char *message) {
+    if (!message)
+        return nil;
+    NSString *description = @(message);
+    free(message);
+    return [NSError errorWithDomain:@"iSH" code:0 userInfo:@{NSLocalizedDescriptionKey: description}];
+}
+#endif
+
+static void root_progress_callback(void *cookie, double progress, const char *message, bool *should_cancel) {
     id <ProgressReporter> reporter = (__bridge id<ProgressReporter>) cookie;
     [reporter updateProgress:progress message:[NSString stringWithUTF8String:message]];
     if ([reporter shouldCancel])
@@ -128,12 +145,20 @@ void root_progress_callback(void *cookie, double progress, const char *message, 
 
 - (BOOL)importRootFromArchive:(NSURL *)archive name:(NSString *)name error:(NSError **)error progressReporter:(id<ProgressReporter> _Nullable)progress {
     NSAssert(![self.roots containsObject:name], @"root already exists: %@", name);
-    struct fakefsify_error fs_err;
     NSURL *destination = [self rootUrl:name];
     NSURL *tempDestination = [NSFileManager.defaultManager.temporaryDirectory
                               URLByAppendingPathComponent:[NSProcessInfo.processInfo globallyUniqueString]];
     if (tempDestination == nil)
         return NO;
+#if ISH_LINUX
+    char *message = NULL;
+    if (!root_import(archive.fileSystemRepresentation, tempDestination.fileSystemRepresentation,
+                     (struct root_progress){(__bridge void *)progress, root_progress_callback}, &message)) {
+        *error = rootError(message);
+        return NO;
+    }
+#else
+    struct fakefsify_error fs_err;
     if (!fakefs_import(archive.fileSystemRepresentation,
                        tempDestination.fileSystemRepresentation,
                        &fs_err, (struct progress) {(__bridge void *) progress, root_progress_callback})) {
@@ -150,8 +175,11 @@ void root_progress_callback(void *cookie, double progress, const char *message, 
         [NSFileManager.defaultManager removeItemAtURL:tempDestination error:nil];
         return NO;
     }
-    if (![NSFileManager.defaultManager moveItemAtURL:tempDestination toURL:destination error:error])
+#endif
+    if (![NSFileManager.defaultManager moveItemAtURL:tempDestination toURL:destination error:error]) {
+        [NSFileManager.defaultManager removeItemAtURL:tempDestination error:nil];
         return NO;
+    }
 
     void (^addRoot)(void) = ^{
         [[self mutableOrderedSetValueForKey:@"roots"] addObject:name];
@@ -165,6 +193,24 @@ void root_progress_callback(void *cookie, double progress, const char *message, 
 
 - (BOOL)exportRootNamed:(NSString *)name toArchive:(NSURL *)archive error:(NSError **)error progressReporter:(id<ProgressReporter> _Nullable)progress {
     NSAssert([self.roots containsObject:name], @"trying to export a root that doesn't exist: %@", name);
+#if ISH_LINUX
+    BOOL freeze = LinuxRunning() && [name isEqualToString:self.defaultRoot];
+    if (freeze) {
+        int err = linux_freeze_root();
+        if (err < 0) {
+            *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:-err userInfo:nil];
+            return NO;
+        }
+    }
+    char *message = NULL;
+    BOOL success = root_export([self rootUrl:name].fileSystemRepresentation, archive.fileSystemRepresentation,
+                               (struct root_progress){(__bridge void *)progress, root_progress_callback}, &message);
+    if (freeze)
+        linux_thaw_root();
+    if (!success)
+        *error = rootError(message);
+    return success;
+#else
     struct fakefsify_error fs_err;
     if (!fakefs_export([self rootUrl:name].fileSystemRepresentation,
                        archive.fileSystemRepresentation,
@@ -182,6 +228,7 @@ void root_progress_callback(void *cookie, double progress, const char *message, 
         return NO;
     }
     return YES;
+#endif
 }
 
 - (BOOL)destroyRootNamed:(NSString *)name error:(NSError **)error {

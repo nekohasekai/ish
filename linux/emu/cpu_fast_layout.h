@@ -1,0 +1,74 @@
+#ifndef LINUX_EMU_CPU_FAST_LAYOUT_H
+#define LINUX_EMU_CPU_FAST_LAYOUT_H
+
+#define IR_SIZE 32
+#define IR_IMM 8
+#define IR_IMM_HI (IR_IMM + 4)
+#define IR_OP 20
+#define IR_FLAGS 22
+#define IR_HEAT 23
+#define IR_OFFSET 24
+#define IR_RD 28
+#define IR_RN 29
+#define IR_RM 30
+#define IR_RA 31
+
+#define REG_ZR 31
+#define REG_SINK 32
+#define REG_SP 33
+#define CPU_SP (REG_SP * 8)
+#define CPU_PC 272
+#define CPU_NZCV 280
+#define CPU_EXCL_SIZE 284
+#define CPU_EXCL_VALID 285
+#define CPU_FP_ACTIVE 286
+#define CPU_BUDGET 288
+#define CPU_FPCR 292
+#define CPU_FPSR 296
+#define CPU_IRQ 304
+#define CPU_STOP 308
+#define CPU_QS_REQUEST 311
+#define CPU_SALT 312
+#define CPU_BARRIER_PENDING 328
+#define CPU_VM 336
+#define CPU_ICACHE 344
+#define CPU_EXEC_EPOCH 360
+#define CPU_RAS_EPOCH 368
+#define CPU_V 384
+#define V_SLOT (CPU_V / 16)
+#define CPU_EXCL_VAL 896
+#define CPU_TPIDR_EL0 936
+#define CPU_TPIDRRO_EL0 944
+#define CPU_COUNTER_BASE 952
+#define CPU_TLB 960
+#define CPU_EXEC_CACHE 968
+#define CPU_EXCL_HVA 984
+
+#define VM_WFE_WAITERS 128
+
+#define COMMPAGE_TIMEBASE_OFFSET 0x0000000FFFFFC088
+#define COMMPAGE_USER_TIMEBASE 0x0000000FFFFFC090
+
+#define TLB_BANK_SHIFT 16
+#define EXEC_CACHE_BITS 14
+#define SALT_GRANULE_16K 18
+#define EMU_DCZID_BS 4
+#define CPU_PT_WIDE_RM 0x80000000
+#define CPU_FPCR_MASK 0x07C80000
+#define CPU_FPSR_MASK 0x0800009F
+
+#define PAGE_GEN 0
+#define PAGE_REF 4
+#define PAGE_PA 16
+#define PAGE_SIB 48
+#define PAGE_INSNS 128
+#define POOL_SLOT_MASK 0xffffffffffff0000
+
+#define IC_CUR_PAGE 0
+#define IC_CUR_EXEC_EPOCH 8
+#define IC_CUR_VA 16
+#define IC_CUR_GEN 24
+#define IC_RAS_SP 32
+#define IC_RAS 64
+
+#endif

@@ -6,6 +6,7 @@
 //
 
 #import "Roots.h"
+#import "LinuxSystem.h"
 #import "RootsTableViewController.h"
 #import "ProgressReportViewController.h"
 #import "UIApplication+OpenURL.h"
@@ -137,6 +138,21 @@
     return NO;
 }
 
+#if ISH_LINUX && !ROOT_FILE_PROVIDER
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == 0 && indexPath.row == 1)
+        return 0;
+    return [super tableView:tableView heightForRowAtIndexPath:indexPath];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [super tableView:tableView cellForRowAtIndexPath:indexPath];
+    if (indexPath.section == 0 && indexPath.row == 1)
+        cell.hidden = YES;
+    return cell;
+}
+#endif
+
 - (BOOL)isDefaultRoot {
     return [self.rootName isEqualToString:Roots.instance.defaultRoot];
 }
@@ -212,7 +228,16 @@
 
 - (void)bootThis {
     Roots.instance.defaultRoot = self.rootName;
+#if ISH_LINUX
+    self.view.userInteractionEnabled = NO;
+    dispatch_async(LinuxQueue(), ^{
+        if (LinuxRunning())
+            linux_sync();
+        exit(0);
+    });
+#else
     exit(0);
+#endif
 }
 
 - (void)deleteFilesystem {

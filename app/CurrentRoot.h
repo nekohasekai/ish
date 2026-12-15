@@ -9,9 +9,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-extern int fs_ish_version;
-extern int fs_ish_apk_version;
-
 void FsInitialize(void);
 bool FsIsManaged(void);
 bool FsNeedsRepositoryUpdate(void);
@@ -23,8 +20,15 @@ void FsUpdateRepositories(void);
 /// - update the default rootfs to the same version
 /// - update gen_apk_repositories.py to generate the new version of /etc/apk/repositories
 /// - set both of the following constants appropriately, making sure to use a larger number than the previous one
+#if ISH_LINUX
+#define CURRENT_APK_VERSION (ALPINE_RELEASE_MAJOR * 10000 + ALPINE_RELEASE_MINOR * 100)
+#define CURRENT_APK_VERSION_STRING_(major, minor) "Alpine v" #major "." #minor
+#define CURRENT_APK_VERSION_STRING_EXPANDED(major, minor) CURRENT_APK_VERSION_STRING_(major, minor)
+#define CURRENT_APK_VERSION_STRING CURRENT_APK_VERSION_STRING_EXPANDED(ALPINE_RELEASE_MAJOR, ALPINE_RELEASE_MINOR)
+#else
 #define CURRENT_APK_VERSION 31900
 #define CURRENT_APK_VERSION_STRING "Alpine v3.19"
+#endif
 
 extern NSString *const FsUpdatedNotification;
 

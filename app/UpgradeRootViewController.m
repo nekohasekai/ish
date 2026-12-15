@@ -9,17 +9,23 @@
 #import "AppDelegate.h"
 #import "TerminalView.h"
 #import "CurrentRoot.h"
+#if ISH_LINUX
+#import "LinuxSystem.h"
+#else
 #include "kernel/calls.h"
 #include "kernel/init.h"
 #include "fs/devices.h"
+#endif
 
 @interface UpgradeRootViewController ()
 
 @property (weak, nonatomic) IBOutlet TerminalView *terminalView;
 @property (weak, nonatomic) IBOutlet UIBarButtonItem *upgradeButton;
 @property (nonatomic) Terminal *terminal;
+#if !ISH_LINUX
 @property (nonatomic) struct tty *tty;
 @property (nonatomic) int upgradePid;
+#endif
 
 @end
 
@@ -36,6 +42,10 @@
     self.terminal = [Terminal createPseudoTerminal:&self->_tty];
     current = NULL;
     
+    self.terminalView.terminal = self.terminal;
+#else
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(processExited:) name:SessionExitedNotification object:nil];
+    self.terminal = [Terminal new];
     self.terminalView.terminal = self.terminal;
 #endif
     self.upgradeButton.enabled = NO;
@@ -86,12 +96,10 @@
     [self.terminal destroy];
     self.terminal = nil;
 }
-#endif
 
 - (int)startUpgrade {
     if (self.upgradePid != 0)
         return _EEXIST;
-#if !ISH_LINUX
     int err = become_new_init_child();
     if (err < 0)
         return err;
@@ -107,19 +115,55 @@
     task_start(current);
     current = NULL;
     return 0;
-#else
-    return _ENOSYS;
-#endif
 }
+#else
+#define UPGRADE_STATUS "/ish/upgrade-status"
+
+- (void)processExited:(NSNotification *)notif {
+    if (notif.object != self.terminal)
+        return;
+    dispatch_async(LinuxQueue(), ^{
+        char status[16] = {0};
+        int code = linux_read_file(UPGRADE_STATUS, status, sizeof(status) - 1) > 0 ? atoi(status) : -1;
+        linux_unlink(UPGRADE_STATUS);
+        if (code == 0)
+            FsUpdateRepositories();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self setDismissable:YES];
+            [self printToTerminal:@"\n"];
+            if (code != 0) {
+                [self printToTerminal:@"Upgrade failed with exit status %d.\nPlease send a bug report.\n", code];
+            } else {
+                [self printToTerminal:@"Upgrade complete!\nIf anything that was working before stops working, please send a bug report.\n"];
+            }
+        });
+    });
+}
+#endif
 
 - (IBAction)upgrade:(id)sender {
     self.upgradeButton.enabled = NO;
     [self setDismissable:NO];
     [self printToTerminal:@"\n"];
+#if !ISH_LINUX
     int err = [self startUpgrade];
     if (err < 0) {
+        [self setDismissable:YES];
+        self.upgradeButton.enabled = YES;
         [self showAlertWithTitle:@"Failed to start upgrade" message:@"error %d", err];
     }
+#else
+    dispatch_async(LinuxQueue(), ^{
+        FsUpdateOnlyRepositoriesFile();
+    });
+    [self.terminal startSession:@[@"/bin/sh", @"-c", @"/sbin/apk upgrade; echo $? > " UPGRADE_STATUS] completion:^(int err) {
+        if (err < 0) {
+            [self setDismissable:YES];
+            self.upgradeButton.enabled = YES;
+            [self showAlertWithTitle:@"Failed to start upgrade" message:@"error %d", err];
+        }
+    }];
+#endif
 }
 
 - (void)setDismissable:(BOOL)dismissable {
@@ -132,8 +176,10 @@
 
 - (void)dealloc {
     [self.terminal destroy];
+#if !ISH_LINUX
     if (self.tty != NULL)
         tty_release(self.tty);
+#endif
 }
 
 @end

@@ -1,0 +1,4 @@
+#include "XcodeDebug.xcconfig"
+#include "Project.xcconfig"
+#include "Linux.xcconfig"
+ISH_ROOT = fakefs

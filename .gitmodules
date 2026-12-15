@@ -6,6 +6,7 @@
 	url = https://github.com/libarchive/libarchive
 [submodule "deps/linux"]
 	path = deps/linux
-	url = https://github.com/ish-app/linux
+	url = https://github.com/swipt-automation/swipterm-kernel
+	branch = ish-6.12.y
 	update = none
 	shallow = true

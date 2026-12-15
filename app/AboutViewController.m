@@ -12,7 +12,11 @@
 #import "UserPreferences.h"
 #import "iOSFS.h"
 #import "UIApplication+OpenURL.h"
+#import "UIViewController+Extras.h"
 #import "NSObject+SaneKVO.h"
+#if ISH_LINUX
+#import "LinuxSystem.h"
+#endif
 
 @interface AboutViewController ()
 @property (weak, nonatomic) IBOutlet UITableViewCell *capsLockMappingCell;
@@ -76,7 +80,7 @@
 }
 
 - (IBAction)dismiss:(id)sender {
-    [self dismissViewControllerAnimated:self completion:nil];
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)exitRecovery:(id)sender {
@@ -114,14 +118,31 @@
         // copy the files to the app container so they can be extracted from iTunes file sharing
         NSURL *container = ContainerURL();
         NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask][0];
+#if !ISH_LINUX
         [NSFileManager.defaultManager removeItemAtURL:[documents URLByAppendingPathComponent:@"roots copy"] error:nil];
         [NSFileManager.defaultManager copyItemAtURL:[container URLByAppendingPathComponent:@"roots"]
                                               toURL:[documents URLByAppendingPathComponent:@"roots copy"]
                                               error:nil];
-    } else if (cell == self.resetMountsCell) {
-#if !ISH_LINUX
-        iosfs_clear_all_bookmarks();
+#else
+        cell.userInteractionEnabled = NO;
+        dispatch_async(LinuxQueue(), ^{
+            bool frozen = LinuxRunning() && linux_freeze_root() == 0;
+            [NSFileManager.defaultManager removeItemAtURL:[documents URLByAppendingPathComponent:@"roots copy"] error:nil];
+            NSError *error;
+            BOOL copied = [NSFileManager.defaultManager copyItemAtURL:[container URLByAppendingPathComponent:@"roots"]
+                                                                toURL:[documents URLByAppendingPathComponent:@"roots copy"]
+                                                                error:&error];
+            if (frozen)
+                linux_thaw_root();
+            dispatch_async(dispatch_get_main_queue(), ^{
+                cell.userInteractionEnabled = YES;
+                if (!copied)
+                    [self presentError:error title:@"Export failed"];
+            });
+        });
 #endif
+    } else if (cell == self.resetMountsCell) {
+        iosfs_clear_all_bookmarks();
     }
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
 }
@@ -154,12 +175,25 @@
     [sender resignFirstResponder];
 }
 
+static NSArray<NSString *> *parseCommandField(NSString *text) {
+    return [[text componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
+            filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+}
+
 - (IBAction)launchCommandChanged:(id)sender {
-    UserPreferences.shared.launchCommand = [self.launchCommandField.text componentsSeparatedByString:@" "];
+    NSArray<NSString *> *command = parseCommandField(self.launchCommandField.text);
+    if (command.count > 0)
+        UserPreferences.shared.launchCommand = command;
+    else
+        self.launchCommandField.text = [UserPreferences.shared.launchCommand componentsJoinedByString:@" "];
 }
 
 - (IBAction)bootCommandChanged:(id)sender {
-    UserPreferences.shared.bootCommand = [self.bootCommandField.text componentsSeparatedByString:@" "];
+    NSArray<NSString *> *command = parseCommandField(self.bootCommandField.text);
+    if (command.count > 0)
+        UserPreferences.shared.bootCommand = command;
+    else
+        self.bootCommandField.text = [UserPreferences.shared.bootCommand componentsJoinedByString:@" "];
 }
 
 @end

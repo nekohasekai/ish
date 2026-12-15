@@ -8,16 +8,18 @@
 #import "Terminal.h"
 #import "DelayedUITask.h"
 #import "UserPreferences.h"
-#include "LinuxInterop.h"
+#if ISH_LINUX
+#import "LinuxSystem.h"
+#else
 #include "fs/devices.h"
 #include "fs/tty.h"
-
-extern struct tty_driver ios_pty_driver;
+#endif
 
 #if !ISH_LINUX
+extern struct tty_driver ios_pty_driver;
 typedef struct tty *tty_t;
 #else
-typedef struct linux_tty *tty_t;
+typedef struct linux_terminal *tty_t;
 #endif
 
 @interface Terminal () <WKScriptMessageHandler> {
@@ -39,9 +41,25 @@ typedef struct linux_tty *tty_t;
 
 @property BOOL applicationCursor;
 
+#if !ISH_LINUX
 @property NSNumber *terminalsKey;
+#endif
 @property NSUUID *uuid;
 
+@end
+
+@implementation WeakScriptMessageHandler {
+    __weak id <WKScriptMessageHandler> _handler;
+}
+- (instancetype)initWithHandler:(id <WKScriptMessageHandler>)handler {
+    if (self = [super init]) {
+        _handler = handler;
+    }
+    return self;
+}
+- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
+    [_handler userContentController:userContentController didReceiveScriptMessage:message];
+}
 @end
 
 @interface CustomWebView : WKWebView
@@ -67,41 +85,55 @@ typedef struct linux_tty *tty_t;
 
 static const int BUF_SIZE = 1<<14;
 
+#if !ISH_LINUX
 static NSMapTable<NSNumber *, Terminal *> *terminals;
+#endif
 static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 
+- (instancetype)init {
+    if (self = [super init]) {
+        self.pendingData = [[NSMutableData alloc] initWithCapacity:BUF_SIZE];
+        self.refreshTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(refresh)];
+        self.scrollToBottomTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(scrollToBottom)];
+#if !ISH_LINUX
+        lock_init(&_dataLock);
+        cond_init(&_dataConsumed);
+#endif
+
+        self.uuid = [NSUUID UUID];
+        @synchronized (Terminal.class) {
+            [terminalsByUUID setObject:self forKey:self.uuid];
+        }
+    }
+    return self;
+}
+
+#if !ISH_LINUX
 - (instancetype)initWithType:(int)type number:(int)num {
     @synchronized (Terminal.class) {
-        self.terminalsKey = @(dev_make(type, num));
-        Terminal *terminal = [terminals objectForKey:self.terminalsKey];
+        NSNumber *key = @(dev_make(type, num));
+        Terminal *terminal = [terminals objectForKey:key];
         if (terminal)
             return terminal;
 
-        if (self = [super init]) {
-            self.pendingData = [[NSMutableData alloc] initWithCapacity:BUF_SIZE];
-            self.refreshTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(refresh)];
-            self.scrollToBottomTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(scrollToBottom)];
-#if !ISH_LINUX
-            lock_init(&_dataLock);
-            cond_init(&_dataConsumed);
-#endif
-
-            [terminals setObject:self forKey:self.terminalsKey];
-            self.uuid = [NSUUID UUID];
-            [terminalsByUUID setObject:self forKey:self.uuid];
+        if (self = [self init]) {
+            self.terminalsKey = key;
+            [terminals setObject:self forKey:key];
         }
         return self;
     }
 }
+#endif
 
 - (WKWebView *)webView {
     if (_webView == nil) {
         WKWebViewConfiguration *config = [WKWebViewConfiguration new];
-        [config.userContentController addScriptMessageHandler:self name:@"load"];
-        [config.userContentController addScriptMessageHandler:self name:@"log"];
-        [config.userContentController addScriptMessageHandler:self name:@"sendInput"];
-        [config.userContentController addScriptMessageHandler:self name:@"resize"];
-        [config.userContentController addScriptMessageHandler:self name:@"propUpdate"];
+        id <WKScriptMessageHandler> handler = [[WeakScriptMessageHandler alloc] initWithHandler:self];
+        [config.userContentController addScriptMessageHandler:handler name:@"load"];
+        [config.userContentController addScriptMessageHandler:handler name:@"log"];
+        [config.userContentController addScriptMessageHandler:handler name:@"sendInput"];
+        [config.userContentController addScriptMessageHandler:handler name:@"resize"];
+        [config.userContentController addScriptMessageHandler:handler name:@"propUpdate"];
         // Make the web view really big so that if a program tries to write to the terminal before it's displayed, the text probably won't wrap too badly.
         CGRect webviewSize = CGRectMake(0, 0, 10000, 10000);
         _webView = [[CustomWebView alloc] initWithFrame:webviewSize configuration:config];
@@ -152,18 +184,21 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 
 - (void)syncWindowSize {
     [self.webView evaluateJavaScript:@"exports.getSize()" completionHandler:^(NSArray<NSNumber *> *dimensions, NSError *error) {
+        if (error != nil)
+            return;
         int cols = dimensions[0].intValue;
         int rows = dimensions[1].intValue;
+#if !ISH_LINUX
         if (self.tty == NULL)
             return;
-#if !ISH_LINUX
         lock(&self.tty->lock);
         tty_set_winsize(self.tty, (struct winsize_) {.col = cols, .row = rows});
         unlock(&self.tty->lock);
 #else
-        async_do_in_workqueue(^{
-            self->_tty->ops->resize(self->_tty, cols, rows);
-        });
+        @synchronized (self) {
+            if (self->_tty != NULL)
+                linux_terminal_resize(self->_tty, (uint32_t)cols, (uint32_t)rows);
+        }
 #endif
     }];
 }
@@ -184,7 +219,7 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
         while (_pendingData.length > BUF_SIZE)
             wait_for_ignore_signals(&_dataConsumed, &_dataLock, NULL);
     }
-    [_pendingData appendData:[NSData dataWithBytes:buf length:len]];
+    [_pendingData appendBytes:buf length:len];
     [self.refreshTask schedule];
     unlock(&_dataLock);
 #else
@@ -193,7 +228,7 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
         if (len > room)
             len = room;
         if (len > 0) {
-            [_pendingData appendData:[NSData dataWithBytes:buf length:len]];
+            [_pendingData appendBytes:buf length:len];
             [_refreshTask schedule];
         }
     }
@@ -212,15 +247,16 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 #endif
 
 - (void)sendInput:(NSData *)input {
+#if !ISH_LINUX
     if (self.tty == NULL)
         return;
-#if !ISH_LINUX
     tty_input(self.tty, input.bytes, input.length, 0);
 #else
-    async_do_in_workqueue(^{
-        NSData *inputRef = input;
-        self.tty->ops->send_input(self.tty, inputRef.bytes, inputRef.length);
-    });
+    @synchronized (self) {
+        if (_tty == NULL)
+            return;
+        linux_terminal_input(_tty, input.bytes, input.length);
+    }
 #endif
     [self.webView evaluateJavaScript:@"exports.setUserGesture()" completionHandler:nil];
     [self.scrollToBottomTask schedule];
@@ -261,9 +297,7 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
         _pendingData = [[NSMutableData alloc] initWithCapacity:BUF_SIZE];
         _outputInProgress = YES;
         if (self->_tty)
-            async_do_in_irq(^{
-                self->_tty->ops->can_output(self->_tty);
-            });
+            linux_terminal_ready(self->_tty);
     }
 #endif
 
@@ -305,9 +339,11 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
     *++p = '\0';
 }
 
+#if !ISH_LINUX
 + (Terminal *)terminalWithType:(int)type number:(int)number {
     return [[Terminal alloc] initWithType:type number:number];
 }
+#endif
 
 + (Terminal *)terminalWithUUID:(NSUUID *)uuid {
     @synchronized (Terminal.class) {
@@ -315,27 +351,97 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
     }
 }
 
+#if ISH_LINUX
+- (void)closeSession {
+    tty_t tty;
+    @synchronized (self) {
+        tty = _tty;
+        _tty = NULL;
+    }
+    if (tty != NULL) {
+        linux_terminal_close(tty);
+        CFRelease((__bridge CFTypeRef)self);
+    }
+}
+
+static size_t terminalRoom(void *opaque) {
+    return (size_t)[(__bridge Terminal *)opaque roomForOutput];
+}
+
+static void terminalOutput(void *opaque, const char *bytes, size_t size) {
+    @autoreleasepool {
+        [(__bridge Terminal *)opaque sendOutput:bytes length:(int)size];
+    }
+}
+
+static void sessionExited(void *opaque) {
+    Terminal *terminal = (__bridge Terminal *)opaque;
+    dispatch_async(LinuxQueue(), ^{
+        [terminal closeSession];
+    });
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSNotificationCenter.defaultCenter postNotificationName:SessionExitedNotification object:terminal];
+    });
+}
+
+- (void)startSession:(NSArray<NSString *> *)command completion:(void (^)(int error))completion {
+    dispatch_async(LinuxQueue(), ^{
+        const char *argv[command.count + 1];
+        for (NSUInteger i = 0; i < command.count; i++)
+            argv[i] = command[i].UTF8String;
+        argv[command.count] = NULL;
+        const char *envp[] = {
+            "TERM=xterm-256color",
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "HOME=/root",
+            "USER=root",
+            "SHELL=/bin/sh",
+            NULL,
+        };
+        struct linux_terminal_callbacks callbacks = {
+            .opaque = (__bridge_retained void *)self,
+            .room = terminalRoom,
+            .output = terminalOutput,
+            .exited = sessionExited,
+        };
+        struct linux_terminal *tty;
+        int pid = linux_session_start(argv, envp, "/root", 80, 24, &callbacks, &tty);
+        if (pid < 0) {
+            CFRelease(callbacks.opaque);
+        } else {
+            self.tty = tty;
+            linux_terminal_ready(tty);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(pid < 0 ? pid : 0);
+        });
+    });
+}
+#endif
+
 - (void)destroy {
+#if !ISH_LINUX
     tty_t tty = self.tty;
     if (tty != NULL) {
-#if !ISH_LINUX
-        if (tty != NULL) {
-            lock(&tty->lock);
-            tty_hangup(tty);
-            unlock(&tty->lock);
-        }
-#else
-        tty->ops->hangup(tty);
-#endif
+        lock(&tty->lock);
+        tty_hangup(tty);
+        unlock(&tty->lock);
     }
     @synchronized (Terminal.class) {
         [terminals removeObjectForKey:self.terminalsKey];
     }
+#else
+    dispatch_async(LinuxQueue(), ^{
+        [self closeSession];
+    });
+#endif
 }
 
 + (void)initialize {
     if (self == Terminal.class) {
+#if !ISH_LINUX
         terminals = [NSMapTable strongToWeakObjectsMapTable];
+#endif
         terminalsByUUID = [NSMapTable strongToWeakObjectsMapTable];
     }
 }
@@ -343,21 +449,8 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 @end
 
 #if ISH_LINUX
-nsobj_t Terminal_terminalWithType_number(int type, int number) {
-    return CFBridgingRetain([Terminal terminalWithType:type number:number]);
-}
-int Terminal_sendOutput_length(nsobj_t _self, const char *data, int size) {
-    return [(__bridge Terminal *) _self sendOutput:data length:size];
-}
-int Terminal_roomForOutput(nsobj_t _self) {
-    return [(__bridge Terminal *) _self roomForOutput];
-}
-void Terminal_setLinuxTTY(nsobj_t _self, struct linux_tty *tty) {
-    return [(__bridge Terminal *) _self setTty:tty];
-}
-#endif
-
-#if !ISH_LINUX
+NSString *const SessionExitedNotification = @"SessionExitedNotification";
+#else
 static int ios_tty_init(struct tty *tty) {
     // This is called with ttys_lock but that results in deadlock since the main thread can also acquire ttys_lock. So release it.
     unlock(&ttys_lock);

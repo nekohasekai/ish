@@ -7,6 +7,109 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreLocation/CoreLocation.h>
+
+#if ISH_LINUX
+#import <UIKit/UIKit.h>
+#import "LocationDevice.h"
+#import "LinuxSystem.h"
+
+@interface LinuxLocationTracker : NSObject <CLLocationManagerDelegate>
+
+@property CLLocationManager *locationManager;
+@property (nonatomic) BOOL wanted;
+@property (nonatomic) BOOL updating;
+
+@end
+
+@implementation LinuxLocationTracker
+
++ (instancetype)shared {
+    static LinuxLocationTracker *tracker;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        tracker = [LinuxLocationTracker new];
+    });
+    return tracker;
+}
+
+- (instancetype)init {
+    if (self = [super init]) {
+        self.locationManager = [CLLocationManager new];
+        self.locationManager.delegate = self;
+        self.locationManager.pausesLocationUpdatesAutomatically = NO;
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(reconcile)
+                                                   name:UIApplicationDidBecomeActiveNotification
+                                                 object:nil];
+    }
+    return self;
+}
+
+- (void)setWanted:(BOOL)wanted {
+    _wanted = wanted;
+    [self reconcile];
+}
+
+// Updates may start in the background only with Always authorization, or if they were running already.
+- (void)reconcile {
+    CLAuthorizationStatus status = self.locationManager.authorizationStatus;
+    BOOL foreground = UIApplication.sharedApplication.applicationState != UIApplicationStateBackground;
+    if (self.wanted && foreground && (status == kCLAuthorizationStatusNotDetermined || status == kCLAuthorizationStatusAuthorizedWhenInUse))
+        [self.locationManager requestAlwaysAuthorization];
+    self.updating = self.wanted && (status == kCLAuthorizationStatusAuthorizedAlways ||
+                                    (status == kCLAuthorizationStatusAuthorizedWhenInUse && (self.updating || foreground)));
+}
+
+- (void)setUpdating:(BOOL)updating {
+    if (updating == _updating)
+        return;
+    _updating = updating;
+    if (updating) {
+        self.locationManager.allowsBackgroundLocationUpdates = YES;
+        [self.locationManager startUpdatingLocation];
+        [self.locationManager requestLocation];
+    } else {
+        [self.locationManager stopUpdatingLocation];
+        self.locationManager.allowsBackgroundLocationUpdates = NO;
+        LinuxLocationKeepAliveEnded();
+    }
+}
+
+- (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations {
+    CLLocation *location = locations.lastObject;
+    NSData *output = [[NSString stringWithFormat:@"%+f,%+f\n", location.coordinate.latitude, location.coordinate.longitude]
+                      dataUsingEncoding:NSUTF8StringEncoding];
+    linux_location_update(output.bytes, output.length);
+}
+
+- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
+    NSLog(@"location failed %@", error);
+}
+
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+    [self reconcile];
+}
+
+@end
+
+void LinuxLocationStart(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        LinuxLocationTracker.shared.wanted = YES;
+    });
+}
+
+void LinuxLocationStop(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        LinuxLocationTracker.shared.wanted = NO;
+    });
+}
+
+bool LinuxLocationKeepingBackgroundAlive(void) {
+    return LinuxLocationTracker.shared.updating;
+}
+
+#else
+
 #include "kernel/fs.h"
 #include "fs/dev.h"
 #include "util/sync.h"
@@ -172,3 +275,4 @@ const struct dev_ops location_dev = {
     .fd.close = location_close,
     .fd.read = location_read,
 };
+#endif

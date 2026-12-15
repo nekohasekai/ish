@@ -6,15 +6,15 @@
 //
 
 #import "CurrentRoot.h"
+#if ISH_LINUX
+#include "linux/linux.h"
+#else
 #include "kernel/calls.h"
 #include "fs/path.h"
-
-#ifdef ISH_LINUX
-#import "LinuxInterop.h"
 #endif
 
-int fs_ish_version;
-int fs_ish_apk_version;
+static _Atomic int fs_ish_version;
+static _Atomic int fs_ish_apk_version;
 
 #if !ISH_LINUX
 static ssize_t read_file(const char *path, char *buf, size_t size) {
@@ -75,6 +75,9 @@ void FsInitialize(void) {
             write_file("/ish/version", currentVersionFile.UTF8String, [currentVersionFile lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
         }
     }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSNotificationCenter.defaultCenter postNotificationName:FsUpdatedNotification object:nil];
+    });
 }
 
 bool FsIsManaged(void) {

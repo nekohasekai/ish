@@ -14,7 +14,6 @@
 #import "AboutViewController.h"
 #import "CurrentRoot.h"
 #import "NSObject+SaneKVO.h"
-#import "LinuxInterop.h"
 #include "kernel/init.h"
 #include "kernel/task.h"
 #include "kernel/calls.h"
@@ -59,17 +58,17 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
 
-#if !ISH_LINUX
     int bootError = [AppDelegate bootError];
     if (bootError < 0) {
         NSString *message = [NSString stringWithFormat:@"could not boot"];
         NSString *subtitle = [NSString stringWithFormat:@"error code %d", bootError];
+#if !ISH_LINUX
         if (bootError == _EINVAL)
             subtitle = [subtitle stringByAppendingString:@"\n(try reinstalling the app, see release notes for details)"];
+#endif
         [self showMessage:message subtitle:subtitle];
         NSLog(@"boot failed with code %d", bootError);
     }
-#endif
 
     self.terminal = self.terminal;
     [self.termView becomeFirstResponder];
@@ -138,6 +137,10 @@
                                              object:nil];
 #else
     [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(processExited:)
+                                               name:SessionExitedNotification
+                                             object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(kernelPanicked:)
                                                name:KernelPanicNotification
                                              object:nil];
@@ -150,11 +153,23 @@
 }
 
 - (void)startNewSession {
+    if ([AppDelegate bootError] < 0)
+        return;
+#if !ISH_LINUX
     int err = [self startSession];
     if (err < 0) {
         [self showMessage:@"could not start session"
                  subtitle:[NSString stringWithFormat:@"error code %d", err]];
     }
+#else
+    self.sessionTerminal = [Terminal new];
+    [self.sessionTerminal startSession:UserPreferences.shared.launchCommand completion:^(int err) {
+        if (err < 0) {
+            [self showMessage:@"could not start session"
+                     subtitle:[NSString stringWithFormat:@"error code %d", err]];
+        }
+    }];
+#endif
 }
 
 - (void)reconnectSessionFromTerminalUUID:(NSUUID *)uuid {
@@ -164,13 +179,13 @@
 }
 
 - (NSUUID *)sessionTerminalUUID {
-    return self.terminal.uuid;
+    return self.sessionTerminal.uuid;
 }
 
+#if !ISH_LINUX
 - (int)startSession {
     NSArray<NSString *> *command = UserPreferences.shared.launchCommand;
 
-#if !ISH_LINUX
     int err = become_new_init_child();
     if (err < 0)
         return err;
@@ -196,43 +211,19 @@
         return err;
     self.sessionPid = current->pid;
     task_start(current);
-#else
-    const char *argv_arr[command.count + 1];
-    for (NSUInteger i = 0; i < command.count; i++)
-        argv_arr[i] = command[i].UTF8String;
-    argv_arr[command.count] = NULL;
-    const char *envp_arr[] = {
-        "TERM=xterm-256color",
-        NULL,
-    };
-    const char *const *argv = argv_arr;
-    const char *const *envp = envp_arr;
-    __block Terminal *terminal = nil;
-    __block int sessionPid = 0;
-    __block int err = 1;
-    sync_do_in_workqueue(^(void (^done)(void)) {
-        linux_start_session(argv[0], argv, envp, ^(int retval, int pid, nsobj_t term) {
-            err = retval;
-            if (term)
-                terminal = CFBridgingRelease(term);
-            sessionPid = pid;
-            done();
-        });
-    });
-    NSAssert(err <= 0, @"session start did not finish??");
-    if (err < 0)
-        return err;
-    self.sessionTerminal = terminal;
-    self.sessionPid = sessionPid;
-#endif
     return 0;
 }
+#endif
 
-#if !ISH_LINUX
 - (void)processExited:(NSNotification *)notif {
+#if !ISH_LINUX
     int pid = [notif.userInfo[@"pid"] intValue];
     if (pid != self.sessionPid)
         return;
+#else
+    if (notif.object != self.sessionTerminal)
+        return;
+#endif
 
     [self.sessionTerminal destroy];
     // On iOS 13, there are multiple windows, so just close this one.
@@ -247,10 +238,11 @@
             return;
         }
     }
+#if !ISH_LINUX
     current = NULL; // it's been freed
+#endif
     [self startNewSession];
 }
-#endif
 
 #if ISH_LINUX
 - (void)kernelPanicked:(NSNotification *)notif {
@@ -455,6 +447,7 @@
     }
 }
 
+#if !ISH_LINUX
 - (void)switchTerminal:(UIKeyCommand *)sender {
     unsigned i = (unsigned) sender.input.integerValue;
     if (i == 7)
@@ -462,6 +455,7 @@
     else
         self.terminal = [Terminal terminalWithType:TTY_CONSOLE_MAJOR number:i];
 }
+#endif
 
 - (void)increaseFontSize:(UIKeyCommand *)command {
     self.termView.overrideFontSize = self.termView.effectiveFontSize + 1;
@@ -477,12 +471,14 @@
     static NSMutableArray<UIKeyCommand *> *commands = nil;
     if (commands == nil) {
         commands = [NSMutableArray new];
+#if !ISH_LINUX
         for (unsigned i = 1; i <= 7; i++) {
             [commands addObject:
              [UIKeyCommand keyCommandWithInput:[NSString stringWithFormat:@"%d", i]
                                  modifierFlags:UIKeyModifierCommand|UIKeyModifierAlternate|UIKeyModifierShift
                                         action:@selector(switchTerminal:)]];
         }
+#endif
         [commands addObject:
          [UIKeyCommand keyCommandWithInput:@"+"
                              modifierFlags:UIKeyModifierCommand

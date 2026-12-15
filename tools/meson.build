@@ -36,7 +36,7 @@ if not libarchive.found()
     endif
 endif
 
-if libarchive.found()
+if libarchive.found() and get_option('kernel') == 'ish'
     fakefsify_src = [
         'fakefsify.c',
         'fakefs.c',
@@ -47,4 +47,13 @@ if libarchive.found()
         build_by_default: true,
         command: ['ln', '-sf', 'fakefsify', '@OUTPUT@'],
         output: 'unfakefsify')
+endif
+
+if get_option('kernel') == 'linux' and not meson.is_cross_build()
+    rootify = get_option('root') + 'ify'
+    executable(rootify, 'rootify.c', dependencies: root)
+    custom_target('un' + rootify,
+        build_by_default: true,
+        command: ['ln', '-sf', rootify, '@OUTPUT@'],
+        output: 'un' + rootify)
 endif

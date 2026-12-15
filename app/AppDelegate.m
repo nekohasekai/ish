@@ -30,7 +30,7 @@
 #include "fs/path.h"
 
 #if ISH_LINUX
-#import "LinuxInterop.h"
+#import "LinuxSystem.h"
 #endif
 
 @interface AppDelegate ()
@@ -59,10 +59,6 @@ static void ios_handle_exit(struct task *task, int code) {
 static void ios_handle_die(const char *msg) {
     NSString *message = [NSString stringWithFormat:@"%s: %s", __func__, msg];
     iSHExceptionHandler([[NSException alloc] initWithName:NSGenericException reason:message userInfo:nil]);
-}
-#elif ISH_LINUX
-void ReportPanic(const char *message) {
-    [NSNotificationCenter.defaultCenter postNotificationName:KernelPanicNotification object:nil userInfo:@{@"message":@(message)}];
 }
 #endif
 
@@ -137,30 +133,11 @@ static NSString *const kSkipStartupMessage = @"Skip Startup Message";
         return err;
     task_start(current);
 
-#else
-    // On first launch, this will trigger the import of the default root. Make sure to do this before entering the kernel, because it needs to run something on the main thread, and that would deadlock.
-    [Roots instance];
-    NSArray<NSString *> *args = @[];
-    actuate_kernel([args componentsJoinedByString:@" "].UTF8String);
-#endif
-    
     return 0;
-}
-
-#if ISH_LINUX
-const char *DefaultRootPath() {
-    return [Roots.instance rootUrl:Roots.instance.defaultRoot].fileSystemRepresentation;
-}
-
-void SyncHostname(void) {
-    async_do_in_workqueue(^{
-        char hostname[256];
-        if (gethostname(hostname, sizeof(hostname)) < 0)
-            return;
-        linux_sethostname(hostname);
-    });
-}
+#else
+    return LinuxBoot();
 #endif
+}
 
 - (void)configureDns {
 #if !ISH_LINUX
@@ -188,6 +165,7 @@ void SyncHostname(void) {
                     NULL, 0, NI_NUMERICHOST);
         [resolvConf appendFormat:@"nameserver %s\n", address];
     }
+    res_ndestroy(&res);
     
     current = pid_get_task(1);
     struct fd *fd = generic_open("/etc/resolv.conf", O_WRONLY_ | O_CREAT_ | O_TRUNC_, 0666);
@@ -203,6 +181,7 @@ void SyncHostname(void) {
 }
 
 + (void)maybePresentStartupMessageOnViewController:(UIViewController *)vc {
+#if !ISH_LINUX
     if ([NSUserDefaults.standardUserDefaults integerForKey:kSkipStartupMessage] >= 1)
         return;
     if (!FsIsManaged()) {
@@ -220,6 +199,7 @@ void SyncHostname(void) {
         [vc presentViewController:alert animated:YES completion:nil];
     }
     [NSUserDefaults.standardUserDefaults setInteger:1 forKey:kSkipStartupMessage];
+#endif
 }
 
 - (BOOL)application:(UIApplication *)application willFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey,id> *)launchOptions {
@@ -233,13 +213,6 @@ void SyncHostname(void) {
         return YES;
 
     bootError = [self boot];
-
-#if ISH_LINUX
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification object:UIApplication.sharedApplication queue:nil usingBlock:^(NSNotification * _Nonnull note) {
-        SyncHostname();
-    }];
-    SyncHostname();
-#endif
 
     return YES;
 }

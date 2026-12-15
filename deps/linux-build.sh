@@ -1,46 +1,28 @@
-#!/bin/bash -e
-set -o pipefail
-output="$1"
-srctree="$2"
-objtree="$3"
-depfile="$4"
+#!/bin/sh -e
+deps=$(cd "$(dirname "$0")" && pwd)
+ish=$(dirname "$deps")
+drivers=$ish/linux/kernel/drivers
+root=$1
+output=$(cd "$2" && pwd)
 
-# https://stackoverflow.com/a/3572105/1455016
-realpath() {
-    [[ $1 = /* ]] && echo "$1" || echo "$PWD/${1#./}"
-}
-
-makeargs=()
-makeargs+=("ARCH=ish")
-if [[ -n "$HOSTCC" ]]; then
-    makeargs+=("HOSTCC=$HOSTCC")
-fi
-if [[ -n "$CC" ]]; then
-    makeargs+=("CC=$CC")
-fi
-makeargs+=("LLVM_IAS=1")
-
-mkdir -p "$objtree"
-
-defconfig="$srctree/arch/ish/configs/ish_defconfig"
-for fragment in "$defconfig" $KCONFIG_FRAGMENTS; do
-    if [[ "$fragment" -nt "$objtree/.config" ]]; then
-        regen_config=1
-    fi
-done
-if [[ -n "$regen_config" ]]; then
-    export KCONFIG_CONFIG="$objtree/.config"
-    "$srctree/scripts/kconfig/merge_config.sh" -m "$srctree/arch/ish/configs/ish_defconfig" $KCONFIG_FRAGMENTS
-    unset KCONFIG_CONFIG
+set -- --volume ish-linux:/cache --volume "$deps":/ish/deps:ro --volume "$drivers":/ish/drivers:ro \
+    --volume "$output":/out
+if [ -e "$deps/linux/.git" ]; then
+    commit=$(git -C "$deps/linux" rev-parse HEAD)
+    repository=/ish/linux.git
+    set -- "$@" --volume "$(git -C "$deps/linux" rev-parse --absolute-git-dir)":$repository:ro
+else
+    commit=$(git -C "$ish" rev-parse :deps/linux)
+    repository=$(git config --file "$ish/.gitmodules" submodule.deps/linux.url)
 fi
 
-case "$(uname)" in
-    Darwin) cpus=$(sysctl -n hw.ncpu) ;;
-    Linux) cpus=$(nproc) ;;
-    *) cpus=1 ;;
-esac
+stamp=$( (echo "$root $commit"
+    find "$drivers" "$deps/linux-build.sh" "$deps/linux-container.sh" "$deps/linux.Dockerfile" -type f |
+        LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256)
+if [ -e "$output/vmlinux" ] && [ "$(cat "$output/vmlinux.stamp" 2>/dev/null)" = "$stamp" ]; then
+    exit 0
+fi
 
-make -C "$srctree" O="$(realpath "$objtree")" "${makeargs[@]}" olddefconfig
-
-(set -x; make -C "$objtree" -j "$cpus" "${makeargs[@]}" all compile_commands.json --debug=v) | "$srctree/../makefilter.py" "$depfile" "$output" "$objtree"
-cp "$objtree/vmlinux" "$output"
+docker build --quiet --tag ish-linux - < "$deps/linux.Dockerfile" > /dev/null
+docker run --rm "$@" ish-linux /ish/deps/linux-container.sh "$root" "$commit" "$repository"
+echo "$stamp" > "$output/vmlinux.stamp"

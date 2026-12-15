@@ -26,7 +26,7 @@ linux = declare_dependency(
 
 custom_target('liblinux',
     command: ['xcrun', 'libtool', '-static', '-o', '@OUTPUT@', '@INPUT@'],
-    input: [liblinux_host, libkernel, libmachine, libemu] + root_libraries,
+    input: [liblinux_host, libkernel, build_linux[0], libmachine, libemu] + root_libraries,
     output: 'liblinux.a')
 
 if not meson.is_cross_build()

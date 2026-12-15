@@ -342,7 +342,7 @@ static void handle_preempt(int number, siginfo_t *info, void *context) {
     }
     signal_state_t *state = SIGNAL_STATE(context);
     const uint8_t *pc = SIGNAL_PC(state);
-    bool in_kernel_text = pc >= image_text_start && pc < image_text_end;
+    bool in_kernel_text = pc >= (const uint8_t *)ish_kernel_text_start && pc < (const uint8_t *)ish_kernel_text_end;
     bool in_trampoline = pc >= ish_trampoline_start && pc < ish_trampoline_end;
     if ((in_kernel_text || in_trampoline) && poll_attention(cpu)) {
         SIGNAL_X(state, 0) = (uint64_t)thread->host_stack;

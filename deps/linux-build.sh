@@ -1,28 +1,25 @@
 #!/bin/sh -e
 deps=$(cd "$(dirname "$0")" && pwd)
 ish=$(dirname "$deps")
-drivers=$ish/linux/kernel/drivers
-root=$1
-output=$(cd "$2" && pwd)
+source=$deps/linux
+make=$1
+hostcc=$2
+root=$3
+output=$(cd "$4" && pwd)
+build=$output/linux
 
-set -- --volume ish-linux:/cache --volume "$deps":/ish/deps:ro --volume "$drivers":/ish/drivers:ro \
-    --volume "$output":/out
-if [ -e "$deps/linux/.git" ]; then
-    commit=$(git -C "$deps/linux" rev-parse HEAD)
-    repository=/ish/linux.git
-    set -- "$@" --volume "$(git -C "$deps/linux" rev-parse --absolute-git-dir)":$repository:ro
-else
-    commit=$(git -C "$ish" rev-parse :deps/linux)
-    repository=$(git config --file "$ish/.gitmodules" submodule.deps/linux.url)
-fi
+[ -e "$source/Makefile" ] || "$deps/clone-linux.sh"
+ln -sfn "$ish/linux/kernel/drivers" "$source/drivers/ish"
 
-stamp=$( (echo "$root $commit"
-    find "$drivers" "$deps/linux-build.sh" "$deps/linux-container.sh" "$deps/linux.Dockerfile" -type f |
-        LC_ALL=C sort | xargs shasum -a 256) | shasum -a 256)
-if [ -e "$output/vmlinux" ] && [ "$(cat "$output/vmlinux.stamp" 2>/dev/null)" = "$stamp" ]; then
-    exit 0
-fi
+kbuild() {
+    "$make" -C "$source" O="$build" ARCH=ish CC=clang HOSTCC="$hostcc" ISH_ROOT="$root" \
+        KBUILD_BUILD_USER=ish KBUILD_BUILD_HOST=ish KBUILD_BUILD_VERSION=1 \
+        KBUILD_BUILD_TIMESTAMP="$(git -C "$source" log -1 --format=%cd)" \
+        -s -j"$(sysctl -n hw.ncpu)" "$@"
+}
 
-docker build --quiet --tag ish-linux - < "$deps/linux.Dockerfile" > /dev/null
-docker run --rm "$@" ish-linux /ish/deps/linux-container.sh "$root" "$commit" "$repository"
-echo "$stamp" > "$output/vmlinux.stamp"
+kbuild defconfig
+kbuild vmlinux
+ln -f "$build/vmlinux" "$output/vmlinux.a"
+cmp -s "$source/arch/ish/include/asm/host.h" "$output/asm_host.h" ||
+    cp "$source/arch/ish/include/asm/host.h" "$output/asm_host.h"

@@ -6,11 +6,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Image
-
-extern uint8_t image_text_start[] __asm("section$start$__TEXT$__kernel_text");
-extern uint8_t image_text_end[] __asm("section$end$__TEXT$__kernel_text");
-
 // Stack switching
 
 typedef struct thread_context {

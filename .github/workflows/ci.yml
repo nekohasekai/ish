@@ -34,12 +34,15 @@ jobs:
 
   build-mac:
     runs-on: macos-26
+    strategy:
+      matrix:
+        scheme: [iSH, iSH+Linux+fakefs, iSH+Linux+ext4]
     steps:
       - uses: actions/checkout@v2
         with:
             submodules: true
       - name: Install dependencies
         run: |
-          brew install llvm lld ninja libarchive meson
+          brew install llvm lld make ninja libarchive meson
       - name: Build
-        run: xcodebuild -project iSH.xcodeproj -scheme iSH -arch arm64 -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+        run: xcodebuild -project iSH.xcodeproj -scheme ${{matrix.scheme}} -arch arm64 -sdk iphoneos CODE_SIGNING_ALLOWED=NO
